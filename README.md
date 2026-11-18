@@ -15,7 +15,7 @@ How it compares to other embedded analytics tools: [querypanel.io/compare](https
 
 ## Overview
 
-A TypeScript-first client for the QueryPanel Bun/Hono API. Its primary function is to **generate SQL from natural language**, but it also signs JWTs with your service private key, syncs database schemas, enforces tenant isolation, and wraps every public route under `src/routes/` (query, ingest, charts, active charts, and knowledge base).
+A TypeScript-first client for the QueryPanel Hono API. Its primary function is to **generate SQL from natural language**, but it also signs JWTs with your service private key, syncs database schemas, enforces tenant isolation, and wraps every public route under `src/routes/` (query, ingest, charts, active charts, and knowledge base).
 
 ## Installation
 
@@ -601,10 +601,11 @@ For embedded dashboards, set the same template as **Tenant schema template** on 
 
 ## Building locally
 
+In the QueryPanel monorepo (a pnpm workspace), from the repo root:
+
 ```bash
-cd admin/packages/node-sdk
-bun install
-bun run build
+pnpm install
+pnpm --filter @querypanel/node-sdk build
 ```
 
 This runs `tsup` which emits dual ESM/CJS bundles plus type declarations to `dist/`.

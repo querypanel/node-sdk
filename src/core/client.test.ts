@@ -7,7 +7,7 @@ describe("ApiClient", () => {
 	const mockBaseUrl = TEST_BASE_URL;
 	const mockPrivateKey = TEST_PRIVATE_KEY;
 	const mockOrgId = TEST_ORG_ID;
-	let mockFetch: ReturnType<typeof vi.fn>;
+	let mockFetch: ReturnType<typeof vi.fn<(...args: any[]) => any>>;
 
 	beforeEach(() => {
 		mockFetch = vi.fn();

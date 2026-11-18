@@ -10,20 +10,22 @@ The SDK uses a two-tier testing strategy:
 
 ## Quick Start
 
+Run these in `admin/packages/node-sdk` after `pnpm install` at the repo root (or from the root with `pnpm --filter @querypanel/node-sdk <script>`).
+
 ```bash
 # Run unit tests only (no Docker required)
-bun test
+pnpm test
 
 # Run integration tests (requires Docker)
-bun run docker:test:up
-bun run test:integration
+pnpm docker:test:up
+pnpm test:integration
 
 # Run everything
-bun run docker:test:up
-bun run test:all
+pnpm docker:test:up
+pnpm test:all
 
 # Cleanup
-bun run docker:test:down
+pnpm docker:test:down
 ```
 
 ## Test Structure
@@ -97,16 +99,16 @@ node-sdk/
 
 ```bash
 # Run once
-bun test
+pnpm test
 
 # Watch mode
-bun test:watch
+pnpm test:watch
 
 # Interactive UI
-bun test:ui
+pnpm test:ui
 
 # Coverage report
-bun test:coverage
+pnpm test:coverage
 ```
 
 ## Integration Tests (30 tests)
@@ -147,7 +149,7 @@ bun test:coverage
 #### Step 1: Start Databases
 
 ```bash
-bun run docker:test:up
+pnpm docker:test:up
 ```
 
 Starts:
@@ -160,16 +162,16 @@ Wait ~5 seconds for databases to initialize.
 
 ```bash
 # Run integration tests
-bun run test:integration
+pnpm test:integration
 
 # Watch mode (auto-rerun on changes)
-bun run test:integration:watch
+pnpm test:integration:watch
 ```
 
 #### Step 3: Cleanup
 
 ```bash
-bun run docker:test:down
+pnpm docker:test:down
 ```
 
 Stops and removes containers + volumes.
@@ -178,7 +180,7 @@ Stops and removes containers + volumes.
 
 ```bash
 # View database logs
-bun run docker:test:logs
+pnpm docker:test:logs
 
 # Check health status
 docker ps
@@ -242,43 +244,7 @@ Following **Ousterhout's "A Philosophy of Software Design"**:
 
 ## CI/CD Integration
 
-### GitHub Actions Example
-
-```yaml
-name: Tests
-
-on: [push, pull_request]
-
-jobs:
-  unit-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v1
-      - run: bun install
-      - run: bun test
-      - run: bun test:coverage
-
-  integration-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v1
-      - run: bun install
-
-      - name: Start databases
-        run: bun run docker:test:up
-
-      - name: Wait for health checks
-        run: sleep 10
-
-      - name: Run integration tests
-        run: bun run test:integration
-
-      - name: Cleanup
-        if: always()
-        run: bun run docker:test:down
-```
+Unit tests run in `.github/workflows/node-sdk-unit-tests.yml` (pnpm install at the repo root, then `pnpm test` in this folder). Integration tests are not in CI; run them locally with Docker as above.
 
 ## Troubleshooting
 
@@ -287,7 +253,7 @@ jobs:
 Database containers aren't ready yet:
 ```bash
 docker ps  # Check if containers are (healthy)
-bun run docker:test:logs  # View startup logs
+pnpm docker:test:logs  # View startup logs
 ```
 
 ### Tests fail randomly
@@ -298,10 +264,10 @@ Database containers might be overloaded. Increase `testTimeout` in `vitest.confi
 
 Kill and restart containers:
 ```bash
-bun run docker:test:down
-bun run docker:test:up
+pnpm docker:test:down
+pnpm docker:test:up
 sleep 10
-bun run test:integration
+pnpm test:integration
 ```
 
 ### Coverage seems low

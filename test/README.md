@@ -8,7 +8,7 @@ The `full-flow-demo.ts` is a **real executable demo** (not a vitest test) that d
 
 ### What it Does
 
-1. **Starts a local Bun.serve() API server** on port 3000 that mocks QueryPanel API endpoints
+1. **Starts a local `node:http` API server** on port 3000 that mocks QueryPanel API endpoints
 2. **Initializes the QueryPanel SDK** pointing to the local server
 3. **Connects to Docker ClickHouse** database
 4. **Runs the complete flow**:
@@ -20,16 +20,16 @@ The `full-flow-demo.ts` is a **real executable demo** (not a vitest test) that d
 
 ```bash
 # 1. Start the Docker ClickHouse database
-bun run docker:test:up
+pnpm docker:test:up
 
 # 2. Wait a few seconds for the database to be ready
 sleep 5
 
 # 3. Run the demo
-bun run demo:full-flow
+pnpm demo:full-flow
 
 # 4. Clean up when done
-bun run docker:test:down
+pnpm docker:test:down
 ```
 
 ### Environment Variables

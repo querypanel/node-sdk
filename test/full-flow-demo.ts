@@ -2,7 +2,7 @@
  * Full Flow Demo - End-to-End SDK Test with Local API Server
  *
  * This demo:
- * 1. Starts a local Bun.serve() API server on port 3000
+ * 1. Starts a local node:http API server on port 3000
  * 2. Connects QueryPanel SDK to the local server
  * 3. Attaches Docker ClickHouse database
  * 4. Runs the complete flow: introspect → sync schema → ask natural language query
@@ -15,6 +15,7 @@
  *   bun node-sdk/test/full-flow-demo.ts
  */
 
+import { createServer } from "node:http";
 import type { QueryParams } from "@clickhouse/client";
 import { createClient } from "@clickhouse/client";
 import { type ClickHouseClientFn, QueryPanelSdkAPI } from "../src/index";
@@ -74,16 +75,32 @@ interface AskRequest {
 	}>;
 }
 
+/** Minimal fetch-style server on node:http (stands in for the old Bun.serve). */
+function serveFetch(port: number, handler: { fetch(req: Request): Promise<Response> }) {
+	const httpServer = createServer(async (incoming, outgoing) => {
+		const chunks: Buffer[] = [];
+		for await (const chunk of incoming) chunks.push(chunk as Buffer);
+		const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+		const req = new Request(`http://localhost:${port}${incoming.url ?? "/"}`, {
+			method: incoming.method,
+			headers: incoming.headers as Record<string, string>,
+			body: incoming.method === "GET" || incoming.method === "HEAD" ? undefined : body,
+		});
+		const res = await handler.fetch(req);
+		outgoing.writeHead(res.status, Object.fromEntries(res.headers));
+		outgoing.end(Buffer.from(await res.arrayBuffer()));
+	});
+	httpServer.listen(port);
+	return { stop: () => httpServer.close() };
+}
+
 /**
  * Mock QueryPanel API Server
  * Simulates the real API endpoints for local testing
  */
 function startMockApiServer() {
-	const server = Bun.serve({
-		port: PORT,
-		development: false,
-
-		async fetch(req) {
+	const server = serveFetch(PORT, {
+		async fetch(req: Request): Promise<Response> {
 			const url = new URL(req.url);
 			console.log(`[API] ${req.method} ${url.pathname}`);
 

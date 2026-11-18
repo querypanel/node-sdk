@@ -24,31 +24,33 @@ This guide helps you test the ClickHouse adapter in the node-sdk.
    TENANT_ID=test-tenant
    ```
 
-3. **Install dependencies**
+3. **Install dependencies** (at the repo root; one pnpm workspace)
    ```bash
-   bun install
+   pnpm install
    ```
 
 ## Running Tests
 
+Run from `admin/packages/node-sdk`.
+
 ### Run all tests
 ```bash
-bun run node-sdk/test-clickhouse.ts
+pnpm exec tsx test-clickhouse.ts
 ```
 
 ### Run specific test
 ```bash
 # Test schema introspection only
-bun run node-sdk/test-clickhouse.ts introspect
+pnpm exec tsx test-clickhouse.ts introspect
 
 # Test direct query execution
-bun run node-sdk/test-clickhouse.ts query
+pnpm exec tsx test-clickhouse.ts query
 
 # Test schema sync to API
-bun run node-sdk/test-clickhouse.ts sync
+pnpm exec tsx test-clickhouse.ts sync
 
 # Test AI query generation
-bun run node-sdk/test-clickhouse.ts ask
+pnpm exec tsx test-clickhouse.ts ask
 ```
 
 ## Test Descriptions
@@ -102,14 +104,11 @@ docker-compose ps  # verify it's running
 ```
 **Solution:** Make sure the QueryPanel API server is running:
 ```bash
-bun run dev  # in another terminal
+pnpm dev:api  # at the repo root, in another terminal
 ```
 
 ### TypeScript errors about @clickhouse/client
-The test file expects `@clickhouse/client` to be installed. If you see import errors:
-```bash
-bun add -D @clickhouse/client
-```
+`@clickhouse/client` is already a devDependency of the node-sdk. If imports fail, run `pnpm install` at the repo root.
 
 ## Example Output
 
@@ -144,17 +143,12 @@ bun add -D @clickhouse/client
 
 After verifying the adapter works:
 
-1. **Seed test data** (if needed):
+1. **Seed test data and try the full demo** (in `api/`):
    ```bash
-   bun run scripts/clickhouse-demo.ts
+   pnpm dem:ch          # or pnpm dem:ch:server to start a local API too
    ```
 
-2. **Try the full demo**:
-   ```bash
-   bun run scripts/clickhouse-demo.ts
-   ```
-
-3. **Integrate into your application**:
+2. **Integrate into your application**:
    ```typescript
    import { QueryPanelSdkAPI } from "@querypanel/node-sdk";
    import { createClient } from "@clickhouse/client";

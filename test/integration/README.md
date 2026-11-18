@@ -5,14 +5,14 @@ Integration tests for database adapters using real PostgreSQL and ClickHouse ins
 ## Prerequisites
 
 - Docker and Docker Compose installed
-- Bun runtime
+- Node 22 and pnpm (`pnpm install` at the repo root)
 
 ## Running Integration Tests
 
 ### 1. Start Test Databases
 
 ```bash
-bun run docker:test:up
+pnpm docker:test:up
 ```
 
 This starts:
@@ -32,19 +32,19 @@ Serverless) before relying on new Redshift behavior.
 
 ```bash
 # Run all integration tests
-bun run test:integration
+pnpm test:integration
 
 # Watch mode
-bun run test:integration:watch
+pnpm test:integration:watch
 
 # Run specific test file
-TEST_TYPE=integration bun vitest run test/integration/postgres.test.ts
+TEST_TYPE=integration pnpm exec vitest run test/integration/postgres.test.ts
 ```
 
 ### 3. Stop Test Databases
 
 ```bash
-bun run docker:test:down
+pnpm docker:test:down
 ```
 
 ## Test Structure
@@ -100,15 +100,15 @@ Password: test_password
 2. If you need new test data, update SQL fixtures in `test/fixtures/`
 3. Restart containers to apply fixture changes:
    ```bash
-   bun run docker:test:down
-   bun run docker:test:up
+   pnpm docker:test:down
+   pnpm docker:test:up
    ```
 
 ## Troubleshooting
 
 ### Check database logs
 ```bash
-bun run docker:test:logs
+pnpm docker:test:logs
 ```
 
 ### Connect to databases manually
@@ -133,32 +133,7 @@ Look for `(healthy)` status.
 
 ## CI/CD Integration
 
-Example GitHub Actions workflow:
-
-```yaml
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v1
-
-      - name: Start test databases
-        run: bun run docker:test:up
-
-      - name: Wait for databases
-        run: sleep 10
-
-      - name: Run unit tests
-        run: bun test
-
-      - name: Run integration tests
-        run: bun test:integration
-
-      - name: Stop databases
-        run: bun run docker:test:down
-        if: always()
-```
+Integration tests are not run in CI. The node-sdk unit tests run in `.github/workflows/node-sdk-unit-tests.yml`; to add an integration job, follow that workflow (pnpm/action-setup, `pnpm install --frozen-lockfile` at the root) and run `pnpm docker:test:up` and `pnpm test:integration` in `admin/packages/node-sdk`.
 
 ## Coverage
 
