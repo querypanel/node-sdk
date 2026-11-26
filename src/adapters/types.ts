@@ -1,3 +1,4 @@
+import type { SqlFieldTypeInfo } from "../core/field-types";
 import type {
   IntrospectOptions,
   SchemaIntrospection,
@@ -48,6 +49,8 @@ export function resolveCatalogLimit(limit?: number): number {
 export interface DatabaseExecutionResult {
   fields: string[];
   rows: Array<Record<string, unknown>>;
+  /** Each field's dialect-neutral type, in `fields` order. Absent when the driver gave no type info. */
+  fieldTypes?: SqlFieldTypeInfo[];
 }
 
 /**

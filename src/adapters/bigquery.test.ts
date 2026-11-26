@@ -113,3 +113,28 @@ describe("BigQueryAdapter", () => {
 		});
 	});
 });
+
+describe("BigQueryAdapter field types", () => {
+	it("returns types from the result schema", async () => {
+		const clientFn = vi.fn().mockResolvedValue({
+			rows: [{ n: "12", tags: ["a"] }],
+			fields: ["n", "tags"],
+			schema: [
+				{ name: "n", type: "INT64" },
+				{ name: "tags", type: "STRING", mode: "REPEATED" },
+			],
+		}) as BigQueryClientFn;
+		const adapter = new BigQueryAdapter(clientFn, { projectId: "p", dataset: "d" });
+		const result = await adapter.execute("SELECT 1");
+		expect(result.fieldTypes).toEqual([
+			{ name: "n", type: "integer" },
+			{ name: "tags", type: "json" },
+		]);
+	});
+
+	it("omits fieldTypes when the client gives no schema", async () => {
+		const clientFn = vi.fn().mockResolvedValue({ rows: [], fields: [] }) as BigQueryClientFn;
+		const adapter = new BigQueryAdapter(clientFn, { projectId: "p", dataset: "d" });
+		expect((await adapter.execute("SELECT 1")).fieldTypes).toBeUndefined();
+	});
+});

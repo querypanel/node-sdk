@@ -24,6 +24,7 @@ import type {
 	DatabaseDialect,
 	ListTablesOptions,
 } from "./adapters/types";
+import type { SqlFieldTypeInfo } from "./core/field-types";
 import type { IQueryPanelApi, RequestHandler } from "./core/api-types";
 import { ApiClient } from "./core/client";
 import { CallbackApiClient } from "./core/callback-client";
@@ -91,6 +92,13 @@ export {
 	TenantSchemaError,
 } from "./core/tenant-schema";
 export type { TenantSchemaConfig } from "./core/tenant-schema";
+export type { SqlFieldType, SqlFieldTypeInfo } from "./core/field-types";
+export {
+	bigQueryFieldType,
+	clickHouseFieldType,
+	postgresFieldType,
+	toExactNumbers,
+} from "./core/field-types";
 import type { TenantSchemaConfig } from "./core/tenant-schema";
 
 /** Schema-per-tenant option for attachPostgres / attachRedshift (instead of tenantFieldName). */
@@ -702,7 +710,7 @@ export class QueryPanelSdkAPI {
 			database?: string;
 		},
 		options: { tenantId: string },
-	): Promise<{ rows: unknown[]; fields: string[] }> {
+	): Promise<{ rows: unknown[]; fields: string[]; fieldTypes?: SqlFieldTypeInfo[] }> {
 		const tenantId = options.tenantId?.trim();
 		if (!tenantId) {
 			throw new Error("tenantId is required");
@@ -734,7 +742,11 @@ export class QueryPanelSdkAPI {
 				tenantId,
 			});
 		}
-		return { rows: result.rows, fields: result.fields };
+		return {
+			rows: result.rows,
+			fields: result.fields,
+			...(result.fieldTypes ? { fieldTypes: result.fieldTypes } : {}),
+		};
 	}
 
 	// VizSpec generation

@@ -1,4 +1,5 @@
 import type { DatabaseAdapter, DatabaseDialect } from "../adapters/types";
+import type { SqlFieldTypeInfo } from "./field-types";
 import { mapGeneratedParams as mapGeneratedParamsFromMetadata } from "./map-generated-params";
 import type { ParamRecord } from "./param-types";
 import { rewriteTenantSchema, type TenantSchemaConfig } from "./tenant-schema";
@@ -23,6 +24,8 @@ export interface DatabaseMetadata {
 export interface DatabaseExecutionResult {
 	rows: Array<Record<string, unknown>>;
 	fields: string[];
+	/** Each field's dialect-neutral type, when the adapter knows it. */
+	fieldTypes?: SqlFieldTypeInfo[];
 }
 
 /**
@@ -97,6 +100,7 @@ export class QueryEngine {
 		return {
 			rows: result.rows,
 			fields: result.fields,
+			...(result.fieldTypes ? { fieldTypes: result.fieldTypes } : {}),
 		};
 	}
 

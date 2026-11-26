@@ -635,3 +635,31 @@ INNER JOIN d ON c.id = d.c_id`;
 		});
 	});
 });
+
+describe("PostgresAdapter field types", () => {
+	it("returns a dialect-neutral type per field from the driver OIDs", async () => {
+		const clientFn: PostgresClientFn = vi.fn().mockResolvedValue({
+			rows: [{ count: "3", name: "a" }],
+			fields: [
+				{ name: "count", dataTypeID: 20 },
+				{ name: "name", dataTypeID: 25 },
+			],
+		});
+		const result = await new PostgresAdapter(clientFn).execute("select 1");
+		expect(result.fields).toEqual(["count", "name"]);
+		expect(result.fieldTypes).toEqual([
+			{ name: "count", type: "integer" },
+			{ name: "name", type: "string" },
+		]);
+		// Values are returned as the client produced them.
+		expect(result.rows).toEqual([{ count: "3", name: "a" }]);
+	});
+
+	it("omits fieldTypes when the client gives no type info", async () => {
+		const clientFn: PostgresClientFn = vi
+			.fn()
+			.mockResolvedValue({ rows: [], fields: [{ name: "id" }] });
+		const result = await new PostgresAdapter(clientFn).execute("select 1");
+		expect(result.fieldTypes).toBeUndefined();
+	});
+});

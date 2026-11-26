@@ -9,7 +9,10 @@ export interface ReadOnlyQueryClient {
 		text: string;
 		values?: unknown[];
 		queryMode?: "extended";
-	}): Promise<{ rows: Array<Record<string, unknown>>; fields?: Array<{ name: string }> }>;
+	}): Promise<{
+		rows: Array<Record<string, unknown>>;
+		fields?: Array<{ name: string; dataTypeID?: number }>;
+	}>;
 }
 
 /**
@@ -48,7 +51,8 @@ export async function queryReadOnly(
 		await client.query({ text: "COMMIT" });
 		return {
 			rows: result.rows,
-			fields: (result.fields ?? []).map(({ name }) => ({ name })),
+			// dataTypeID (the type OID) lets the adapter report fieldTypes (QUE-102).
+			fields: (result.fields ?? []).map(({ name, dataTypeID }) => ({ name, dataTypeID })),
 		};
 	} catch (error) {
 		await client.query({ text: "ROLLBACK" }).catch(() => undefined);

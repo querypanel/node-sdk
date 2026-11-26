@@ -13,6 +13,7 @@ import {
 	resolveCatalogLimit,
 } from "./types";
 import { assertReadOnlyPostgresSql } from "../core/read-only-sql";
+import { postgresFieldType } from "../core/field-types";
 import { findRelations, type Relation } from "../core/sql-relations";
 import {
 	TENANT_SCHEMA_KEY,
@@ -22,7 +23,8 @@ import {
 
 export interface PostgresQueryResult {
 	rows: Array<Record<string, unknown>>;
-	fields: Array<{ name: string }>;
+	/** `dataTypeID` is the type OID (`pg` sets it); with it the result carries `fieldTypes`. */
+	fields: Array<{ name: string; dataTypeID?: number }>;
 }
 
 export type PostgresClientFn = (
@@ -187,7 +189,19 @@ export class PostgresAdapter implements DatabaseAdapter {
 
 		const result = await this.clientFn(sql, paramArray);
 		const fields = result.fields.map((f) => f.name);
-		return { fields, rows: result.rows };
+		const typed = result.fields.every((f) => typeof f.dataTypeID === "number");
+		return {
+			fields,
+			rows: result.rows,
+			...(typed && fields.length > 0
+				? {
+						fieldTypes: result.fields.map((f) => ({
+							name: f.name,
+							type: postgresFieldType(f.dataTypeID as number),
+						})),
+					}
+				: {}),
+		};
 	}
 
 	private validateQueryTables(sql: string, allows: (relation: Relation) => boolean): void {

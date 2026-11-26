@@ -247,3 +247,49 @@ LIMIT 100`;
 		});
 	});
 });
+
+describe("ClickHouseAdapter field types", () => {
+	it("asks for JSON and returns types from the response meta", async () => {
+		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue({
+			json: async () => ({
+				meta: [
+					{ name: "count()", type: "UInt64" },
+					{ name: "day", type: "Date" },
+				],
+				data: [{ "count()": "18446744073709551615", day: "2026-11-26" }],
+				rows: 1,
+			}),
+		});
+		const result = await new ClickHouseAdapter(clientFn).execute("SELECT count(), day");
+		const executeCall = vi.mocked(clientFn).mock.calls.find(([p]) => p.query === "SELECT count(), day");
+		expect(executeCall?.[0].format).toBe("JSON");
+		expect(result.fields).toEqual(["count()", "day"]);
+		expect(result.fieldTypes).toEqual([
+			{ name: "count()", type: "integer" },
+			{ name: "day", type: "date" },
+		]);
+		expect(result.rows).toEqual([{ "count()": "18446744073709551615", day: "2026-11-26" }]);
+	});
+
+	it("returns fields from meta when there are no rows", async () => {
+		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue({
+			json: async () => ({ meta: [{ name: "id", type: "Int32" }], data: [] }),
+		});
+		const result = await new ClickHouseAdapter(clientFn).execute("SELECT id");
+		expect(result.fields).toEqual(["id"]);
+		expect(result.fieldTypes).toEqual([{ name: "id", type: "integer" }]);
+	});
+
+	it("still works with a client that returns bare rows", async () => {
+		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue([{ id: 1 }]);
+		const result = await new ClickHouseAdapter(clientFn).execute("SELECT id");
+		expect(result).toEqual({ fields: ["id"], rows: [{ id: 1 }] });
+	});
+
+	it("keeps a custom defaultFormat", async () => {
+		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue([{ id: 1 }]);
+		await new ClickHouseAdapter(clientFn, { defaultFormat: "JSONCompactEachRow" }).execute("SELECT id");
+		const executeCall = vi.mocked(clientFn).mock.calls.find(([p]) => p.query === "SELECT id");
+		expect(executeCall?.[0].format).toBe("JSONCompactEachRow");
+	});
+});

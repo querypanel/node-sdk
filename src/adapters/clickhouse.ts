@@ -10,6 +10,7 @@ import type {
 	TableSchema,
 } from "../schema/types";
 import { assertReadOnlyClickHouseSql } from "../core/read-only-sql";
+import { clickHouseFieldType } from "../core/field-types";
 import { parseKeyExpression, unwrapTypeModifiers } from "../utils/clickhouse";
 import {
 	type CatalogSchema,
@@ -118,7 +119,19 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 			this.validateQueryTables(sql);
 		}
 
-		const rows = await this.query<Record<string, unknown>>(sql, await this.generatedSqlOptions(params));
+		// The JSON format carries column types in `meta`; JSONEachRow has the same values, no types.
+		const format = this.defaultFormat === "JSONEachRow" ? "JSON" : this.defaultFormat;
+		const { rows, meta } = await this.queryWithMeta<Record<string, unknown>>(sql, {
+			...(await this.generatedSqlOptions(params)),
+			format,
+		});
+		if (meta?.length) {
+			return {
+				fields: meta.map((m) => m.name),
+				rows,
+				fieldTypes: meta.map((m) => ({ name: m.name, type: clickHouseFieldType(m.type) })),
+			};
+		}
 		const fields = rows.length > 0 ? Object.keys(rows[0] ?? {}) : [];
 		return { fields, rows };
 	}
@@ -323,6 +336,13 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 	}
 
 	private async query<T>(sql: string, options?: QueryOptions): Promise<T[]> {
+		return (await this.queryWithMeta<T>(sql, options)).rows;
+	}
+
+	private async queryWithMeta<T>(
+		sql: string,
+		options?: QueryOptions,
+	): Promise<{ rows: T[]; meta?: ClickHouseColumnMeta[] }> {
 		const params: QueryParams = {
 			query: sql,
 		};
@@ -349,9 +369,9 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 			| ClickHouseQueryResult
 			| Array<Record<string, unknown>>
 			| Record<string, unknown>[],
-	): Promise<T[]> {
+	): Promise<{ rows: T[]; meta?: ClickHouseColumnMeta[] }> {
 		if (Array.isArray(result)) {
-			return result as T[];
+			return { rows: result as T[] };
 		}
 
 		if (
@@ -362,21 +382,33 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 			return normalizePayload<T>(payload);
 		}
 
-		return [];
+		return { rows: [] };
 	}
 }
 
-function normalizePayload<T>(payload: unknown): T[] {
+/** One column of the ClickHouse JSON format's `meta`. */
+interface ClickHouseColumnMeta {
+	name: string;
+	type: string;
+}
+
+function normalizePayload<T>(payload: unknown): { rows: T[]; meta?: ClickHouseColumnMeta[] } {
 	if (Array.isArray(payload)) {
-		return payload as T[];
+		return { rows: payload as T[] };
 	}
 	if (payload && typeof payload === "object") {
-		const maybeData = (payload as { data?: unknown }).data;
-		if (Array.isArray(maybeData)) {
-			return maybeData as T[];
+		const { data, meta } = payload as { data?: unknown; meta?: unknown };
+		if (Array.isArray(data)) {
+			const columns = Array.isArray(meta)
+				? meta.filter(
+						(m): m is ClickHouseColumnMeta =>
+							!!m && typeof m.name === "string" && typeof m.type === "string",
+					)
+				: undefined;
+			return { rows: data as T[], ...(columns?.length ? { meta: columns } : {}) };
 		}
 	}
-	return [];
+	return { rows: [] };
 }
 
 /**

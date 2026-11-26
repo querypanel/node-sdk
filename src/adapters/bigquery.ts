@@ -1,3 +1,4 @@
+import { bigQueryFieldType } from "../core/field-types";
 import type {
 	ColumnSchema,
 	IntrospectOptions,
@@ -33,6 +34,8 @@ export interface BigQueryQueryResult {
 	 * `validate()` refuses anything but `SELECT` (QUE-101).
 	 */
 	statementType?: string;
+	/** The query result schema (`getQueryResults` response `schema.fields`); gives `fieldTypes`. */
+	schema?: Array<{ name: string; type: string; mode?: string }>;
 }
 
 /**
@@ -128,7 +131,18 @@ export class BigQueryAdapter implements DatabaseAdapter {
 			params,
 			dryRun: false,
 		});
-		return { fields: result.fields, rows: result.rows };
+		return {
+			fields: result.fields,
+			rows: result.rows,
+			...(result.schema?.length
+				? {
+						fieldTypes: result.schema.map((f) => ({
+							name: f.name,
+							type: bigQueryFieldType(f.type, f.mode),
+						})),
+					}
+				: {}),
+		};
 	}
 
 	async validate(
