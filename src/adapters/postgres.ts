@@ -12,6 +12,7 @@ import {
 	type ListTablesOptions,
 	resolveCatalogLimit,
 } from "./types";
+import { assertReadOnlyPostgresSql } from "../core/read-only-sql";
 import { findRelations, type Relation } from "../core/sql-relations";
 import {
 	TENANT_SCHEMA_KEY,
@@ -170,6 +171,7 @@ export class PostgresAdapter implements DatabaseAdapter {
 		sql: string,
 		params?: Record<string, string | number | boolean | string[] | number[]>,
 	): Promise<DatabaseExecutionResult> {
+		assertReadOnlyPostgresSql(sql);
 		// Validate query against allowed tables if restrictions are in place
 		if (this.allowsRelation) {
 			this.validateQueryTables(sql, this.allowsRelation);
@@ -247,7 +249,9 @@ export class PostgresAdapter implements DatabaseAdapter {
 		sql: string,
 		params?: Record<string, string | number | boolean | string[] | number[]>,
 	): Promise<void> {
-		// Check the allowlist before EXPLAIN, so a refused query never reaches the database.
+		// Check the statement and the allowlist before EXPLAIN, so a refused query never
+		// reaches the database (EXPLAIN of `SELECT 1; DROP TABLE t` would run the DROP).
+		assertReadOnlyPostgresSql(sql);
 		if (this.allowsRelation) {
 			this.validateQueryTables(sql, this.allowsRelation);
 		}

@@ -48,6 +48,13 @@ export type ClickHouseClientFn = (
 	| Record<string, unknown>[]
 >;
 
+/**
+ * Generated SQL runs with readonly=1 (QUE-101): the server refuses writes, DDL and
+ * setting changes. The client function must forward `clickhouse_settings`
+ * (`client.query(params)` does).
+ */
+const READ_ONLY_SETTINGS: ClickHouseSettings = { readonly: "1" };
+
 interface QueryOptions {
 	params?: Record<string, unknown>;
 	format?: DataFormat;
@@ -107,6 +114,7 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 
 		const queryOptions: QueryOptions = {
 			format: this.defaultFormat,
+			settings: READ_ONLY_SETTINGS,
 		};
 		if (params) {
 			queryOptions.params = params;
@@ -123,6 +131,7 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 	): Promise<void> {
 		const queryOptions: QueryOptions = {
 			format: this.defaultFormat,
+			settings: READ_ONLY_SETTINGS,
 		};
 		if (params) {
 			queryOptions.params = params;

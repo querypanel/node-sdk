@@ -5,6 +5,29 @@ describe("BigQueryAdapter", () => {
 	const createClientFn = (rows: Array<Record<string, unknown>> = []) =>
 		vi.fn().mockResolvedValue({ rows, fields: [] }) as BigQueryClientFn;
 
+	describe("statement type (QUE-101)", () => {
+		const options = { projectId: "proj", dataset: "sales" };
+
+		it.each(["UPDATE", "DELETE", "DROP_TABLE", "SCRIPT", "INSERT", "MERGE"])(
+			"validate() refuses a dry run that reports %s",
+			async (statementType) => {
+				const clientFn = vi.fn().mockResolvedValue({ rows: [], fields: [], statementType }) as BigQueryClientFn;
+				const adapter = new BigQueryAdapter(clientFn, options);
+				await expect(adapter.validate("DELETE FROM sales.orders WHERE true")).rejects.toThrow(
+					"Only read-only SELECT queries are allowed",
+				);
+			},
+		);
+
+		it("validate() accepts SELECT, and client functions that do not report a type", async () => {
+			for (const statementType of ["SELECT", undefined]) {
+				const clientFn = vi.fn().mockResolvedValue({ rows: [], fields: [], statementType }) as BigQueryClientFn;
+				const adapter = new BigQueryAdapter(clientFn, options);
+				await expect(adapter.validate("SELECT 1")).resolves.toBeUndefined();
+			}
+		});
+	});
+
 	describe("wildcard allowedTables", () => {
 		it("treats * and <dataset>.* as no filter", async () => {
 			for (const allowedTables of [["*"], ["sales.*"]]) {

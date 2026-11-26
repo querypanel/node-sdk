@@ -5,6 +5,19 @@ describe("ClickHouseAdapter", () => {
 	const createMockClientFn = (): ClickHouseClientFn =>
 		vi.fn().mockResolvedValue([{ id: 1 }]);
 
+	describe("read-only (QUE-101)", () => {
+		it("asks the server to run execute() and validate() with readonly=1", async () => {
+			const clientFn = createMockClientFn();
+			const adapter = new ClickHouseAdapter(clientFn);
+			await adapter.execute("SELECT 1");
+			await adapter.validate("SELECT 1");
+			for (const [params] of vi.mocked(clientFn).mock.calls) {
+				expect(params.clickhouse_settings).toMatchObject({ readonly: "1" });
+			}
+			expect(clientFn).toHaveBeenCalledTimes(2);
+		});
+	});
+
 	describe("validateQueryTables", () => {
 		it("should allow queries to tables in the allowed list", async () => {
 			const clientFn = createMockClientFn();

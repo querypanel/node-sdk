@@ -30,7 +30,7 @@ npm install @querypanel/node-sdk
 ## Quickstart
 
 ```ts
-import { QueryPanelSdkAPI } from "@querypanel/node-sdk";
+import { QueryPanelSdkAPI, queryReadOnly } from "@querypanel/node-sdk";
 import { Pool } from "pg";
 import { createClient } from "@clickhouse/client";
 
@@ -45,13 +45,15 @@ const qp = new QueryPanelSdkAPI(
 
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 
+// queryReadOnly runs each statement alone in a READ ONLY transaction, so the
+// database refuses writes even inside functions. Use one pooled connection per call.
 const createPostgresClient = () => async (sql: string, params?: unknown[]) => {
   const client = await pool.connect();
   try {
-    const result = await client.query(sql, params);
+    const result = await queryReadOnly(client, sql, params);
     return {
       rows: result.rows,
-      fields: result.fields.map((field) => ({ name: field.name })),
+      fields: result.fields ?? [],
     };
   } finally {
     client.release();
@@ -83,7 +85,7 @@ const clickhouse = createClient({ url: process.env.CLICKHOUSE_URL });
 
 qp.attachClickhouse(
   "analytics", // unique identifier for QueryPanel
-  (params) => clickhouse.query(params),
+  (params) => clickhouse.query(params), // forward params as-is: queries run with readonly=1
   {
     database: "analytics", // database name
     tenantFieldName: "customer_id", // SDK will automatically filter by tenant_id
@@ -103,6 +105,16 @@ console.log(response.chart.vegaLiteSpec);
 ```
 
 Run `syncSchema` separately — see [Schema sync](#schema-sync).
+
+### Read-only queries
+
+Generated SQL must never write to your database. The adapters refuse anything else before it runs:
+
+- **Postgres / Redshift:** one statement only, and it must be a read (`SELECT`, `WITH`, `VALUES`); writable CTEs, `SELECT INTO` and `FOR UPDATE` are refused. Use `queryReadOnly` in your client function (as above) so the database also refuses writes hidden in functions.
+- **ClickHouse:** queries are sent with the `readonly=1` setting; your client function must forward `clickhouse_settings`.
+- **BigQuery:** return the dry run's `statementType` (`job.metadata.statistics.query.statementType`) from your client function; `validate()` then refuses anything but `SELECT`.
+
+Connecting with a database role that can only read is still the strongest guarantee.
 
 ### Schema sync
 

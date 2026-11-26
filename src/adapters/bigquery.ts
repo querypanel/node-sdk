@@ -27,6 +27,12 @@ export interface BigQueryQueryRequest {
 export interface BigQueryQueryResult {
 	rows: Array<Record<string, unknown>>;
 	fields: string[];
+	/**
+	 * Optional: for a dry run, the job's `statistics.query.statementType`
+	 * (`job.metadata.statistics.query.statementType`). When reported,
+	 * `validate()` refuses anything but `SELECT` (QUE-101).
+	 */
+	statementType?: string;
 }
 
 /**
@@ -129,11 +135,12 @@ export class BigQueryAdapter implements DatabaseAdapter {
 		sql: string,
 		params?: Record<string, string | number | boolean | string[] | number[]>,
 	): Promise<void> {
-		await this.clientFn({
+		const result = await this.clientFn({
 			query: sql,
 			params,
 			dryRun: true,
 		});
+		assertBigQuerySelect(result?.statementType);
 	}
 
 	getDialect() {
@@ -371,4 +378,16 @@ function asTableType(tableType: string): CatalogTable["type"] {
 		return "table";
 	}
 	return "table";
+}
+
+/**
+ * Refuse a BigQuery job whose dry run reports anything but a single SELECT
+ * (DML, DDL, or a multi-statement SCRIPT). Undefined means the client did not report it.
+ */
+export function assertBigQuerySelect(statementType: string | undefined): void {
+	if (statementType !== undefined && statementType !== "SELECT") {
+		throw new Error(
+			`Only read-only SELECT queries are allowed (BigQuery statement type ${statementType}).`,
+		);
+	}
 }
