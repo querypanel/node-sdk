@@ -154,6 +154,7 @@ describe("QueryEngine", () => {
 			expect(result).toEqual({
 				rows: [{ id: 1, name: "test" }],
 				fields: ["id", "name"],
+				executedSql: "SELECT * FROM users",
 			});
 		});
 
@@ -164,12 +165,13 @@ describe("QueryEngine", () => {
 				tenantSchema: { template: "group_{tenant}_indexed" },
 			});
 
-			await queryEngine.validateAndExecute(
+			const result = await queryEngine.validateAndExecute(
 				"SELECT * FROM group_4048_indexed.users",
 				{},
 				"test-db",
 				"1001",
 			);
+			expect(result.executedSql).toBe("SELECT * FROM group_1001_indexed.users");
 
 			expect(mockAdapter.execute).toHaveBeenCalledWith(
 				"SELECT * FROM group_1001_indexed.users",
@@ -187,12 +189,13 @@ describe("QueryEngine", () => {
 
 			queryEngine.attachDatabase("test-db", mockAdapter, metadata);
 
-			await queryEngine.validateAndExecute(
+			const result = await queryEngine.validateAndExecute(
 				"SELECT * FROM users",
 				{},
 				"test-db",
 				"tenant-123",
 			);
+			expect(result.executedSql).toBe("SELECT * FROM users WHERE tenant_id = $1");
 
 			// Should have modified SQL to include parameterized tenant isolation
 			expect(mockAdapter.execute).toHaveBeenCalledWith(

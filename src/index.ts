@@ -705,7 +705,13 @@ export class QueryPanelSdkAPI {
 			database?: string;
 		},
 		options: { tenantId: string },
-	): Promise<{ rows: unknown[]; fields: string[]; fieldTypes?: SqlFieldTypeInfo[] }> {
+	): Promise<{
+		rows: unknown[];
+		fields: string[];
+		fieldTypes?: SqlFieldTypeInfo[];
+		/** The SQL that ran, after tenant isolation was applied. */
+		executedSql: string;
+	}> {
 		const tenantId = options.tenantId?.trim();
 		if (!tenantId) {
 			throw new Error("tenantId is required");
@@ -737,7 +743,12 @@ export class QueryPanelSdkAPI {
 				tenantId,
 			});
 		}
-		return { rows: result.rows, fields: result.fields, fieldTypes: result.fieldTypes };
+		return {
+			rows: result.rows,
+			fields: result.fields,
+			fieldTypes: result.fieldTypes,
+			executedSql: result.executedSql,
+		};
 	}
 
 	// VizSpec generation

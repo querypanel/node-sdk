@@ -24,6 +24,12 @@ export interface DatabaseMetadata {
 	tenantSchema?: TenantSchemaConfig;
 }
 
+/** What `validateAndExecute` returns: the adapter's result plus the SQL that ran. */
+export interface ExecutedQuery extends DatabaseExecutionResult {
+	/** The SQL the database ran, after tenant isolation was applied. */
+	executedSql: string;
+}
+
 /**
  * Deep module: Hides SQL execution complexity and tenant isolation logic
  * Following Ousterhout's principle: "Information hiding"
@@ -76,7 +82,7 @@ export class QueryEngine {
 		params: ParamRecord,
 		databaseName: string,
 		tenantId: string,
-	): Promise<DatabaseExecutionResult> {
+	): Promise<ExecutedQuery> {
 		const adapter = this.getDatabase(databaseName);
 		const metadata = this.getDatabaseMetadata(databaseName);
 
@@ -93,7 +99,7 @@ export class QueryEngine {
 
 		// Execute
 		const { rows, fields, fieldTypes } = await adapter.execute(finalSql, params);
-		return { rows, fields, fieldTypes };
+		return { rows, fields, fieldTypes, executedSql: finalSql };
 	}
 
 	async execute(
