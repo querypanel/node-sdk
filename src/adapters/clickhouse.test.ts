@@ -249,9 +249,18 @@ LIMIT 100`;
 });
 
 describe("ClickHouseAdapter field types", () => {
-	it("asks for JSON and returns types from the response meta", async () => {
-		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue({
-			json: async () => ({
+	const jsonResult = (payload: unknown) => ({ json: async () => payload });
+
+	it("keeps the JSONEachRow default so existing client functions see the same request", async () => {
+		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue([{ id: 1 }]);
+		const result = await new ClickHouseAdapter(clientFn).execute("SELECT id");
+		expect(vi.mocked(clientFn).mock.calls[0]?.[0].format).toBe("JSONEachRow");
+		expect(result).toEqual({ fields: ["id"], rows: [{ id: 1 }] });
+	});
+
+	it("returns types from the response meta with the JSON format", async () => {
+		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue(
+			jsonResult({
 				meta: [
 					{ name: "count()", type: "UInt64" },
 					{ name: "day", type: "Date" },
@@ -259,37 +268,43 @@ describe("ClickHouseAdapter field types", () => {
 				data: [{ "count()": "18446744073709551615", day: "2026-11-26" }],
 				rows: 1,
 			}),
-		});
-		const result = await new ClickHouseAdapter(clientFn).execute("SELECT count(), day");
+		);
+		const result = await new ClickHouseAdapter(clientFn, { defaultFormat: "JSON" }).execute(
+			"SELECT count(), day",
+		);
+		// A readonly-level probe runs first (QUE-101); check the statement itself.
 		const executeCall = vi.mocked(clientFn).mock.calls.find(([p]) => p.query === "SELECT count(), day");
 		expect(executeCall?.[0].format).toBe("JSON");
-		expect(result.fields).toEqual(["count()", "day"]);
-		expect(result.fieldTypes).toEqual([
-			{ name: "count()", type: "integer" },
-			{ name: "day", type: "date" },
-		]);
-		expect(result.rows).toEqual([{ "count()": "18446744073709551615", day: "2026-11-26" }]);
+		expect(result).toEqual({
+			fields: ["count()", "day"],
+			fieldTypes: [
+				{ name: "count()", type: "integer" },
+				{ name: "day", type: "date" },
+			],
+			rows: [{ "count()": "18446744073709551615", day: "2026-11-26" }],
+		});
 	});
 
 	it("returns fields from meta when there are no rows", async () => {
-		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue({
-			json: async () => ({ meta: [{ name: "id", type: "Int32" }], data: [] }),
-		});
-		const result = await new ClickHouseAdapter(clientFn).execute("SELECT id");
+		const clientFn: ClickHouseClientFn = vi
+			.fn()
+			.mockResolvedValue(jsonResult({ meta: [{ name: "id", type: "Int32" }], data: [] }));
+		const result = await new ClickHouseAdapter(clientFn, { defaultFormat: "JSON" }).execute(
+			"SELECT id",
+		);
 		expect(result.fields).toEqual(["id"]);
 		expect(result.fieldTypes).toEqual([{ name: "id", type: "integer" }]);
 	});
 
-	it("still works with a client that returns bare rows", async () => {
-		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue([{ id: 1 }]);
-		const result = await new ClickHouseAdapter(clientFn).execute("SELECT id");
-		expect(result).toEqual({ fields: ["id"], rows: [{ id: 1 }] });
-	});
-
-	it("keeps a custom defaultFormat", async () => {
-		const clientFn: ClickHouseClientFn = vi.fn().mockResolvedValue([{ id: 1 }]);
-		await new ClickHouseAdapter(clientFn, { defaultFormat: "JSONCompactEachRow" }).execute("SELECT id");
-		const executeCall = vi.mocked(clientFn).mock.calls.find(([p]) => p.query === "SELECT id");
-		expect(executeCall?.[0].format).toBe("JSONCompactEachRow");
+	it("accepts a client function that returns the parsed JSON payload", async () => {
+		const clientFn = vi.fn().mockResolvedValue({
+			meta: [{ name: "id", type: "Int32" }],
+			data: [{ id: 1 }],
+		}) as unknown as ClickHouseClientFn;
+		const result = await new ClickHouseAdapter(clientFn, { defaultFormat: "JSON" }).execute(
+			"SELECT id",
+		);
+		expect(result.rows).toEqual([{ id: 1 }]);
+		expect(result.fieldTypes).toEqual([{ name: "id", type: "integer" }]);
 	});
 });

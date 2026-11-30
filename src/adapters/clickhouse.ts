@@ -24,7 +24,10 @@ import {
 export interface ClickHouseAdapterOptions {
 	/** Optional logical database name used in introspection metadata. */
 	database?: string;
-	/** Override the default response format used for query execution. */
+	/**
+	 * Override the default response format used for query execution (`JSONEachRow`).
+	 * With `JSON`, results also carry `fieldTypes` from the response `meta`.
+	 */
 	defaultFormat?: DataFormat;
 	/**
 	 * Optional database kind label. Defaults to "clickhouse" but allows
@@ -119,13 +122,11 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 			this.validateQueryTables(sql);
 		}
 
-		// The JSON format carries column types in `meta`; JSONEachRow has the same values, no types.
-		const format = this.defaultFormat === "JSONEachRow" ? "JSON" : this.defaultFormat;
-		const { rows, meta } = await this.queryWithMeta<Record<string, unknown>>(sql, {
-			...(await this.generatedSqlOptions(params)),
-			format,
-		});
-		if (meta?.length) {
+		const { rows, meta } = await this.queryWithMeta<Record<string, unknown>>(
+			sql,
+			await this.generatedSqlOptions(params),
+		);
+		if (meta) {
 			return {
 				fields: meta.map((m) => m.name),
 				rows,
@@ -370,19 +371,11 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 			| Array<Record<string, unknown>>
 			| Record<string, unknown>[],
 	): Promise<{ rows: T[]; meta?: ClickHouseColumnMeta[] }> {
-		if (Array.isArray(result)) {
-			return { rows: result as T[] };
-		}
-
-		if (
-			result &&
-			typeof (result as ClickHouseQueryResult).json === "function"
-		) {
-			const payload = await (result as ClickHouseQueryResult).json();
-			return normalizePayload<T>(payload);
-		}
-
-		return { rows: [] };
+		const payload =
+			result && typeof (result as ClickHouseQueryResult).json === "function"
+				? await (result as ClickHouseQueryResult).json()
+				: result;
+		return normalizePayload<T>(payload);
 	}
 }
 

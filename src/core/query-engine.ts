@@ -1,5 +1,8 @@
-import type { DatabaseAdapter, DatabaseDialect } from "../adapters/types";
-import type { SqlFieldTypeInfo } from "./field-types";
+import type {
+	DatabaseAdapter,
+	DatabaseDialect,
+	DatabaseExecutionResult,
+} from "../adapters/types";
 import { mapGeneratedParams as mapGeneratedParamsFromMetadata } from "./map-generated-params";
 import type { ParamRecord } from "./param-types";
 import { rewriteTenantSchema, type TenantSchemaConfig } from "./tenant-schema";
@@ -19,13 +22,6 @@ export interface DatabaseMetadata {
 	 * to the caller's tenant schema; the adapter limits what it may read.
 	 */
 	tenantSchema?: TenantSchemaConfig;
-}
-
-export interface DatabaseExecutionResult {
-	rows: Array<Record<string, unknown>>;
-	fields: string[];
-	/** Each field's dialect-neutral type, when the adapter knows it. */
-	fieldTypes?: SqlFieldTypeInfo[];
 }
 
 /**
@@ -96,12 +92,8 @@ export class QueryEngine {
 		await adapter.validate(finalSql, params);
 
 		// Execute
-		const result = await adapter.execute(finalSql, params);
-		return {
-			rows: result.rows,
-			fields: result.fields,
-			...(result.fieldTypes ? { fieldTypes: result.fieldTypes } : {}),
-		};
+		const { rows, fields, fieldTypes } = await adapter.execute(finalSql, params);
+		return { rows, fields, fieldTypes };
 	}
 
 	async execute(

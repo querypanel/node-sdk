@@ -78,13 +78,13 @@ describe("toExactNumbers", () => {
 		]);
 	});
 
-	it("keeps values beyond 2^53 as exact strings and marks the field", () => {
+	it("keeps a column with a value beyond 2^53 as strings, so it never mixes types", () => {
 		const big = "9007199254740993";
 		const result = toExactNumbers(
 			[{ id: big }, { id: "7" }, { id: null }],
 			[{ name: "id", type: "integer" }],
 		);
-		expect(result.rows).toEqual([{ id: big }, { id: 7 }, { id: null }]);
+		expect(result.rows).toEqual([{ id: big }, { id: "7" }, { id: null }]);
 		expect(result.fieldTypes).toEqual([
 			{ name: "id", type: "integer", exactAsString: true },
 		]);
@@ -96,7 +96,7 @@ describe("toExactNumbers", () => {
 			[{ amount: precise }, { amount: "-0.001" }],
 			[{ name: "amount", type: "number" }],
 		);
-		expect(result.rows).toEqual([{ amount: precise }, { amount: -0.001 }]);
+		expect(result.rows).toEqual([{ amount: precise }, { amount: "-0.001" }]);
 		expect(result.fieldTypes[0]).toEqual({
 			name: "amount",
 			type: "number",
@@ -105,12 +105,31 @@ describe("toExactNumbers", () => {
 	});
 
 	it("converts bigint values the same way", () => {
-		const result = toExactNumbers(
+		const exact = toExactNumbers([{ n: 5n }, { n: -7n }], [{ name: "n", type: "integer" }]);
+		expect(exact.rows).toEqual([{ n: 5 }, { n: -7 }]);
+		expect(exact.fieldTypes[0]?.exactAsString).toBeUndefined();
+
+		const inexact = toExactNumbers(
 			[{ n: 5n }, { n: 2n ** 60n }],
 			[{ name: "n", type: "integer" }],
 		);
-		expect(result.rows).toEqual([{ n: 5 }, { n: String(2n ** 60n) }]);
-		expect(result.fieldTypes[0]?.exactAsString).toBe(true);
+		expect(inexact.rows).toEqual([{ n: "5" }, { n: String(2n ** 60n) }]);
+		expect(inexact.fieldTypes[0]?.exactAsString).toBe(true);
+	});
+
+	it("decides per column: one inexact column does not affect the others", () => {
+		const result = toExactNumbers(
+			[{ big: "9007199254740993", small: "3" }],
+			[
+				{ name: "big", type: "integer" },
+				{ name: "small", type: "integer" },
+			],
+		);
+		expect(result.rows).toEqual([{ big: "9007199254740993", small: 3 }]);
+		expect(result.fieldTypes).toEqual([
+			{ name: "big", type: "integer", exactAsString: true },
+			{ name: "small", type: "integer" },
+		]);
 	});
 
 	it("leaves non-numeric strings in numeric fields alone", () => {
