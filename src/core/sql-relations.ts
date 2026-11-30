@@ -25,13 +25,19 @@ export class SqlLexError extends Error {
 	}
 }
 
+export type LexDialect = "postgres" | "clickhouse";
+
 /**
- * Tokens of `sql` as Postgres reads it. Whether a backslash escapes a quote in '...'
- * depends on the server's standard_conforming_strings, so SQL that lexes differently
- * the two ways is refused: a string could otherwise hide a table, or a second
- * statement, from every check built on these tokens.
+ * Tokens of `sql` as the server reads it.
+ *
+ * Postgres: whether a backslash escapes a quote in '...' depends on the server's
+ * standard_conforming_strings, so SQL that lexes differently the two ways is refused:
+ * a string could otherwise hide a table, or a second statement, from every check
+ * built on these tokens.
+ * ClickHouse: a backslash always escapes, `...` is a quoted identifier and # starts a comment.
  */
-export function tokenize(sql: string): Token[] {
+export function tokenize(sql: string, dialect: LexDialect = "postgres"): Token[] {
+	if (dialect === "clickhouse") return lex(sql, true, true);
 	const tokens = lex(sql, false);
 	const other = lex(sql, true);
 	if (other.length !== tokens.length || other.some((t, k) => t.start !== tokens[k]?.start || t.end !== tokens[k]?.end)) {
@@ -43,7 +49,7 @@ export function tokenize(sql: string): Token[] {
 const WORD_START = /[A-Za-z_\u0080-\uffff]/;
 const WORD_PART = /[A-Za-z0-9_$\u0080-\uffff]/;
 
-function lex(sql: string, backslashEscapes: boolean): Token[] {
+function lex(sql: string, backslashEscapes: boolean, clickhouse = false): Token[] {
 	const tokens: Token[] = [];
 	const n = sql.length;
 	const unterminated = (what: string): never => {
@@ -67,7 +73,7 @@ function lex(sql: string, backslashEscapes: boolean): Token[] {
 		const next = sql[i + 1];
 		if (/\s/.test(ch)) {
 			i++;
-		} else if (ch === "-" && next === "-") {
+		} else if ((ch === "-" && next === "-") || (clickhouse && ch === "#")) {
 			while (i < n && sql[i] !== "\n") i++;
 		} else if (ch === "/" && next === "*") {
 			// Block comments nest in Postgres.
@@ -92,15 +98,18 @@ function lex(sql: string, backslashEscapes: boolean): Token[] {
 			} else {
 				i++;
 			}
-		} else if (ch === '"') {
+		} else if (ch === '"' || (clickhouse && ch === "`")) {
 			const start = i;
 			let text = "";
 			i++;
 			while (i < n) {
-				if (sql[i] === '"' && sql[i + 1] === '"') {
-					text += '"';
+				if (clickhouse && sql[i] === "\\") {
+					text += sql[i + 1] ?? "";
 					i += 2;
-				} else if (sql[i] === '"') break;
+				} else if (sql[i] === ch && sql[i + 1] === ch) {
+					text += ch;
+					i += 2;
+				} else if (sql[i] === ch) break;
 				else text += sql[i++];
 			}
 			if (i >= n) unterminated("quoted identifier");

@@ -106,8 +106,8 @@ Run `syncSchema` separately — see [Schema sync](#schema-sync).
 
 Generated SQL must never write to your database. The adapters refuse anything else before it runs:
 
-- **Postgres / Redshift:** one statement only, and it must be a read (`SELECT`, `WITH`, `VALUES`); writable CTEs, `SELECT INTO` and `FOR UPDATE` are refused. Use `queryReadOnly` in your client function (as above) so the database also refuses writes hidden in functions.
-- **ClickHouse:** queries are sent with the `readonly=1` setting; your client function must forward `clickhouse_settings`.
+- **Postgres / Redshift:** one statement only, and it must be a read (`SELECT`, `WITH`, `VALUES`); writable CTEs, `SELECT INTO` and row locks (`FOR UPDATE` / `FOR SHARE`) are refused. Use `queryReadOnly` in your client function (as above) so the database also refuses writes hidden in functions.
+- **ClickHouse:** one statement only, and it must start with `SELECT` or `WITH`; `INTO OUTFILE` and `SETTINGS readonly = ...` are refused. Queries are also sent with the `readonly=1` setting (unless the user's profile is already read-only, `readonly=1` or `2`), so the server refuses writes too. **Your client function must forward `clickhouse_settings`** (`(params) => client.query(params)` does); one that drops it keeps only the statement check.
 - **BigQuery:** return the dry run's `statementType` (`job.metadata.statistics.query.statementType`) from your client function; `validate()` then refuses anything but `SELECT`.
 
 Connecting with a database role that can only read is still the strongest guarantee.

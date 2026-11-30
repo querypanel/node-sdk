@@ -6,15 +6,71 @@ describe("ClickHouseAdapter", () => {
 		vi.fn().mockResolvedValue([{ id: 1 }]);
 
 	describe("read-only (QUE-101)", () => {
-		it("asks the server to run execute() and validate() with readonly=1", async () => {
-			const clientFn = createMockClientFn();
+		/** A server whose user profile has the given `readonly` level. */
+		const serverWithReadonly = (level: string) =>
+			vi.fn(async (params: { query: string }) =>
+				params.query.includes("getSetting('readonly')") ? [{ readonly: level }] : [{ id: 1 }],
+			) as unknown as ClickHouseClientFn;
+		const generatedSqlCalls = (clientFn: ClickHouseClientFn) =>
+			vi
+				.mocked(clientFn)
+				.mock.calls.map(([params]) => params)
+				.filter((params) => !params.query.includes("getSetting('readonly')"));
+
+		it("runs execute() and validate() with readonly=1 when the user can write", async () => {
+			const clientFn = serverWithReadonly("0");
 			const adapter = new ClickHouseAdapter(clientFn);
 			await adapter.execute("SELECT 1");
 			await adapter.validate("SELECT 1");
-			for (const [params] of vi.mocked(clientFn).mock.calls) {
+			const calls = generatedSqlCalls(clientFn);
+			expect(calls).toHaveLength(2);
+			for (const params of calls) {
 				expect(params.clickhouse_settings).toMatchObject({ readonly: "1" });
 			}
-			expect(clientFn).toHaveBeenCalledTimes(2);
+		});
+
+		it.each(["1", "2"])(
+			"leaves readonly alone when the user's profile already has readonly=%s (the server refuses to change it)",
+			async (level) => {
+				const clientFn = serverWithReadonly(level);
+				const adapter = new ClickHouseAdapter(clientFn);
+				await adapter.execute("SELECT 1");
+				await adapter.validate("SELECT 1");
+				for (const params of generatedSqlCalls(clientFn)) {
+					expect(params.clickhouse_settings?.readonly).toBeUndefined();
+				}
+			},
+		);
+
+		it("asks the server for its readonly level once per adapter", async () => {
+			const clientFn = serverWithReadonly("0");
+			const adapter = new ClickHouseAdapter(clientFn);
+			await Promise.all([adapter.execute("SELECT 1"), adapter.execute("SELECT 2")]);
+			await adapter.validate("SELECT 3");
+			const probes = vi
+				.mocked(clientFn)
+				.mock.calls.filter(([params]) => params.query.includes("getSetting('readonly')"));
+			expect(probes).toHaveLength(1);
+		});
+
+		it.each([
+			"DROP TABLE t",
+			"INSERT INTO t SELECT * FROM s",
+			"SELECT 1; DROP TABLE t",
+			"SELECT 1 SETTINGS readonly = 0",
+		])("refuses %s in execute() and validate() before calling the client", async (sql) => {
+			const clientFn = createMockClientFn();
+			const adapter = new ClickHouseAdapter(clientFn);
+			await expect(adapter.execute(sql)).rejects.toThrow(/Only/);
+			await expect(adapter.validate(sql)).rejects.toThrow(/Only/);
+			expect(clientFn).not.toHaveBeenCalled();
+		});
+
+		it("fails closed (readonly=1) when the server's answer is unreadable", async () => {
+			const clientFn = createMockClientFn();
+			const adapter = new ClickHouseAdapter(clientFn);
+			await adapter.execute("SELECT 1");
+			expect(vi.mocked(clientFn).mock.lastCall?.[0].clickhouse_settings).toMatchObject({ readonly: "1" });
 		});
 	});
 
@@ -119,8 +175,9 @@ LIMIT 100`;
 					adapter.execute("SELECT * FROM anything"),
 				).resolves.toBeDefined();
 				await adapter.introspect();
-				const introspectCall = vi.mocked(clientFn).mock.calls[1][0];
-				expect(introspectCall.query).not.toContain("{tables:Array(String)}");
+				for (const [call] of vi.mocked(clientFn).mock.calls) {
+					expect(call.query).not.toContain("{tables:Array(String)}");
+				}
 			}
 		});
 

@@ -9,6 +9,7 @@ import type {
 	SchemaIntrospection,
 	TableSchema,
 } from "../schema/types";
+import { assertReadOnlyClickHouseSql } from "../core/read-only-sql";
 import { parseKeyExpression, unwrapTypeModifiers } from "../utils/clickhouse";
 import {
 	type CatalogSchema,
@@ -49,11 +50,14 @@ export type ClickHouseClientFn = (
 >;
 
 /**
- * Generated SQL runs with readonly=1 (QUE-101): the server refuses writes, DDL and
- * setting changes. The client function must forward `clickhouse_settings`
- * (`client.query(params)` does).
+ * Generated SQL runs read-only (QUE-101): with readonly=1 the server refuses writes,
+ * DDL and setting changes. A user whose profile already sets readonly=1 or 2 is
+ * read-only, and the server refuses to change `readonly` for that user (even to 1),
+ * so it is sent only when the user's own level is 0. The client function must
+ * forward `clickhouse_settings` (`client.query(params)` does).
  */
 const READ_ONLY_SETTINGS: ClickHouseSettings = { readonly: "1" };
+const READONLY_LEVEL_SQL = "SELECT getSetting('readonly') AS readonly";
 
 interface QueryOptions {
 	params?: Record<string, unknown>;
@@ -87,6 +91,7 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 	private readonly defaultFormat: QueryParams["format"];
 	private readonly kind: SchemaIntrospection["db"]["kind"];
 	private readonly allowedTables?: string[];
+	private readOnlySettings?: Promise<ClickHouseSettings>;
 
 	constructor(
 		private readonly clientFn: ClickHouseClientFn,
@@ -107,20 +112,13 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 		sql: string,
 		params?: Record<string, string | number | boolean | string[] | number[]>,
 	): Promise<DatabaseExecutionResult> {
+		assertReadOnlyClickHouseSql(sql);
 		// Validate query against allowed tables if restrictions are in place
 		if (this.allowedTables) {
 			this.validateQueryTables(sql);
 		}
 
-		const queryOptions: QueryOptions = {
-			format: this.defaultFormat,
-			settings: READ_ONLY_SETTINGS,
-		};
-		if (params) {
-			queryOptions.params = params;
-		}
-
-		const rows = await this.query<Record<string, unknown>>(sql, queryOptions);
+		const rows = await this.query<Record<string, unknown>>(sql, await this.generatedSqlOptions(params));
 		const fields = rows.length > 0 ? Object.keys(rows[0] ?? {}) : [];
 		return { fields, rows };
 	}
@@ -129,15 +127,27 @@ export class ClickHouseAdapter implements DatabaseAdapter {
 		sql: string,
 		params?: Record<string, string | number | boolean | string[] | number[]>,
 	): Promise<void> {
-		const queryOptions: QueryOptions = {
-			format: this.defaultFormat,
-			settings: READ_ONLY_SETTINGS,
-		};
-		if (params) {
-			queryOptions.params = params;
-		}
+		assertReadOnlyClickHouseSql(sql);
+		await this.query(`EXPLAIN ${sql}`, await this.generatedSqlOptions(params));
+	}
 
-		await this.query(`EXPLAIN ${sql}`, queryOptions);
+	/** Options for generated SQL: its params, and the settings that make it read-only. */
+	private async generatedSqlOptions(params?: QueryOptions["params"]): Promise<QueryOptions> {
+		const settings = await this.readOnlySettingsForUser();
+		return params ? { params, settings } : { settings };
+	}
+
+	/** Settings that make generated SQL read-only for this user; the server is asked once. */
+	private readOnlySettingsForUser(): Promise<ClickHouseSettings> {
+		this.readOnlySettings ??= this.query<{ readonly?: unknown }>(READONLY_LEVEL_SQL).then(
+			// Anything but a positive level (including an unreadable answer) sends readonly=1.
+			([row]) => (Number(row?.readonly) > 0 ? {} : READ_ONLY_SETTINGS),
+			(error: unknown) => {
+				this.readOnlySettings = undefined;
+				throw error;
+			},
+		);
+		return this.readOnlySettings;
 	}
 
 	getDialect() {
