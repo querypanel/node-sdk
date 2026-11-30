@@ -232,8 +232,8 @@ describe("routes/charts", () => {
 
 			mockClient.get.mockResolvedValue(paginatedResponse);
 			mockQueryEngine.validateAndExecute
-				.mockResolvedValueOnce({ rows: queryResult1, fields: [] })
-				.mockResolvedValueOnce({ rows: queryResult2, fields: [] });
+				.mockResolvedValueOnce({ executedSql: "SELECT 1", rows: queryResult1, fields: [] })
+				.mockResolvedValueOnce({ executedSql: "SELECT 1", rows: queryResult2, fields: [] });
 
 			const result = await listCharts(mockClient, mockQueryEngine, {
 				tenantId: "tenant-1",
@@ -412,7 +412,7 @@ describe("routes/charts", () => {
 			];
 
 			mockClient.get.mockResolvedValue(chart);
-			mockQueryEngine.validateAndExecute.mockResolvedValue({
+			mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 				rows: queryResult,
 				fields: [],
 			});

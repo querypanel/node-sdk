@@ -43,6 +43,7 @@ describe("routes/modify", () => {
 						{ country: "UK", revenue: 800 },
 					],
 					fields: ["country", "revenue"],
+					executedSql: "SELECT 1",
 				};
 
 				const chartResponse = {
@@ -107,7 +108,7 @@ describe("routes/modify", () => {
 			});
 
 			it("should include all viz modification hints", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ x: 1, y: 2, series: "A" }],
 					fields: ["x", "y", "series"],
 				});
@@ -167,7 +168,7 @@ describe("routes/modify", () => {
 				const customSql =
 					"SELECT country, SUM(revenue) FROM orders WHERE status = 'completed' GROUP BY country";
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ country: "US", revenue: 500 }],
 					fields: ["country", "revenue"],
 				});
@@ -224,7 +225,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ month: "2024-01", revenue: 1000 }],
 					fields: ["month", "revenue"],
 				});
@@ -277,7 +278,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -323,7 +324,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -368,7 +369,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -418,7 +419,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ month: "Jan", revenue: 100 }],
 					fields: ["month", "revenue"],
 				});
@@ -477,7 +478,7 @@ describe("routes/modify", () => {
 
 		describe("VizSpec chart type", () => {
 			it("should use /vizspec endpoint when chartType is vizspec", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ country: "US", revenue: 1000 }],
 					fields: ["country", "revenue"],
 				});
@@ -529,7 +530,7 @@ describe("routes/modify", () => {
 			});
 
 			it("should pass kind hints to /vizspec endpoint", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ country: "US", revenue: 1000 }],
 					fields: ["country", "revenue"],
 				});
@@ -578,7 +579,7 @@ describe("routes/modify", () => {
 
 		describe("edge cases", () => {
 			it("should handle empty rows", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [],
 					fields: ["id"],
 				});
@@ -657,7 +658,7 @@ describe("routes/modify", () => {
 			});
 
 			it("should use default tenant ID from client", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [],
 					fields: [],
 				});
@@ -691,7 +692,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -728,7 +729,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -765,7 +766,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -815,7 +816,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -866,7 +867,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -934,7 +935,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -975,7 +976,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -1014,7 +1015,7 @@ describe("routes/modify", () => {
 			});
 
 			it("should clear params when using customSql", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -1057,7 +1058,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -1093,7 +1094,7 @@ describe("routes/modify", () => {
 			});
 
 			it("should pass chartMaxRetries to chart endpoint", async () => {
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -1142,7 +1143,7 @@ describe("routes/modify", () => {
 						notes: null,
 					});
 
-				mockQueryEngine.validateAndExecute.mockResolvedValue({
+				mockQueryEngine.validateAndExecute.mockResolvedValue({ executedSql: "SELECT 1",
 					rows: [{ id: 1 }],
 					fields: ["id"],
 				});
@@ -1189,7 +1190,7 @@ describe("routes/modify", () => {
 	});
 
 	describe("lightweight mode (pinned chart controls)", () => {
-		const execution = { rows: [{ id: 1 }], fields: ["id"] };
+		const execution = { rows: [{ id: 1 }], fields: ["id"], executedSql: "SELECT 1" };
 		const options = { tenantId: "tenant-1", lightweight: true };
 
 		beforeEach(() => {
