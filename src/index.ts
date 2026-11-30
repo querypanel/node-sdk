@@ -51,9 +51,7 @@ import type { ChartType } from "./types/vizspec";
 
 // Re-export all public types
 export { BigQueryAdapter, ClickHouseAdapter, PostgresAdapter };
-export { assertBigQuerySelect } from "./adapters/bigquery";
 export { queryReadOnly, type ReadOnlyQueryClient } from "./adapters/postgres-read-only";
-export { assertReadOnlyPostgresSql, ReadOnlySqlError } from "./core/read-only-sql";
 
 // Re-export error types
 export type { QueryErrorCode as QueryErrorCodeType } from "./errors";

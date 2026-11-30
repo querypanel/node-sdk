@@ -1,3 +1,5 @@
+import type { PostgresQueryResult } from "./postgres";
+
 /**
  * Minimal client shape `queryReadOnly` needs: a `pg` `Client` or `PoolClient`
  * (one connection, so BEGIN, the query and COMMIT share a session).
@@ -19,14 +21,13 @@ export interface ReadOnlyQueryClient {
  *   front of a write) cannot run.
  * - On error the transaction is rolled back so the connection is clean for reuse.
  *
- * Use it in a `PostgresAdapter` client function with a dedicated connection:
+ * Returns the `PostgresClientFn` result shape, so a client function is one call:
  *
  * ```ts
  * qp.attachPostgres("db", async (sql, params) => {
  *   const client = await pool.connect();
  *   try {
- *     const result = await queryReadOnly(client, sql, params);
- *     return { rows: result.rows, fields: result.fields ?? [] };
+ *     return await queryReadOnly(client, sql, params);
  *   } finally {
  *     client.release();
  *   }
@@ -40,16 +41,15 @@ export async function queryReadOnly(
 	client: ReadOnlyQueryClient,
 	sql: string,
 	params?: unknown[],
-): Promise<{ rows: Array<Record<string, unknown>>; fields?: Array<{ name: string }> }> {
+): Promise<PostgresQueryResult> {
 	await client.query({ text: "BEGIN READ ONLY" });
 	try {
-		const result = await client.query({
-			text: sql,
-			values: params ?? [],
-			queryMode: "extended",
-		});
+		const result = await client.query({ text: sql, values: params ?? [], queryMode: "extended" });
 		await client.query({ text: "COMMIT" });
-		return result;
+		return {
+			rows: result.rows,
+			fields: (result.fields ?? []).map(({ name }) => ({ name })),
+		};
 	} catch (error) {
 		await client.query({ text: "ROLLBACK" }).catch(() => undefined);
 		throw error;

@@ -37,10 +37,9 @@ describe("assertReadOnlyPostgresSql", () => {
 		["SET transaction_read_only = off", "Only read-only SELECT"],
 		["COMMIT", "Only read-only SELECT"],
 		["", "Only read-only SELECT"],
-		// With standard_conforming_strings=off the string ends at '\'' and the DROP runs.
-		["SELECT '\\''; DROP TABLE t; --'", "Only one SQL statement"],
-		// With standard_conforming_strings=on the string is '\' and the DROP runs.
-		["SELECT '\\'; DROP TABLE t; --'", "Only one SQL statement"],
+		// Read one way the string hides a DROP; the server may read it the other way.
+		["SELECT '\\''; DROP TABLE t; --'", "ambiguous"],
+		["SELECT '\\'; DROP TABLE t; --'", "ambiguous"],
 		["SELECT 'unterminated", "unterminated"],
 		["SELECT 1 /* open", "unterminated"],
 	])("refuses %s", (sql, message) => {

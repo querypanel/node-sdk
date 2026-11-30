@@ -75,10 +75,7 @@ describe("read-only customer SQL (Postgres)", () => {
 		beforeAll(async () => {
 			client = new Client(connection);
 			await client.connect();
-			clientFn = async (sql, params) => {
-				const result = await queryReadOnly(client, sql, params);
-				return { rows: result.rows, fields: result.fields ?? [] };
-			};
+			clientFn = (sql, params) => queryReadOnly(client, sql, params);
 		});
 
 		afterAll(async () => {
@@ -138,6 +135,18 @@ describe("read-only customer SQL (Postgres)", () => {
 				expect(await tableState()).toBe(before);
 			},
 		);
+
+		it("does not let a backslash string hide a table from allowedTables", async () => {
+			const restricted = new PostgresAdapter(
+				async (sql, params) => {
+					const result = await client.query(sql, params);
+					return { rows: result.rows, fields: result.fields.map((f) => ({ name: f.name })) };
+				},
+				{ allowedTables: ["qp_ro_probe"] },
+			);
+			const sql = "SELECT '\\' AS a, (SELECT email FROM users LIMIT 1) AS leaked -- '\nFROM qp_ro_probe LIMIT 1";
+			await expect(restricted.execute(sql)).rejects.toThrow("ambiguous");
+		});
 
 		it("still validates and runs SELECT and WITH", async () => {
 			const sql = "WITH t AS (SELECT id, name FROM qp_ro_probe) SELECT name FROM t WHERE id = $1";

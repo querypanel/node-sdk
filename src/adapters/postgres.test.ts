@@ -15,6 +15,26 @@ describe("PostgresAdapter", () => {
 			fields: [{ name: "id" }],
 		});
 
+	describe("allowlist and strings (QUE-101)", () => {
+		it("refuses a backslash string that would hide a table from the allowlist", async () => {
+			const clientFn = createMockClientFn();
+			const adapter = new PostgresAdapter(clientFn, { allowedTables: ["orders"] });
+			// Postgres reads '\' as a whole string, so the subquery on users runs; a lexer that
+			// treats \' as an escape would read it as part of a string ending in the comment.
+			const sql = "SELECT '\\' AS a, (SELECT email FROM users LIMIT 1) AS leaked -- '\nFROM orders LIMIT 1";
+			await expect(adapter.execute(sql)).rejects.toThrow("ambiguous");
+			await expect(adapter.validate(sql)).rejects.toThrow("ambiguous");
+			expect(clientFn).not.toHaveBeenCalled();
+		});
+
+		it("still sees tables after E'' strings and nested comments", async () => {
+			const adapter = new PostgresAdapter(createMockClientFn(), { allowedTables: ["orders"] });
+			await expect(
+				adapter.execute("SELECT E'it\\'s' AS a /* x /* y */ z */ FROM orders, users"),
+			).rejects.toThrow('"public.users" which is not in the allowed tables list');
+		});
+	});
+
 	describe("validateQueryTables", () => {
 		describe("schema-per-tenant", () => {
 			const tenantSchema = { template: "group_{tenant}_indexed", sharedSchemas: ["lookups"] };

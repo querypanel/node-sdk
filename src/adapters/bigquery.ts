@@ -384,7 +384,7 @@ function asTableType(tableType: string): CatalogTable["type"] {
  * Refuse a BigQuery job whose dry run reports anything but a single SELECT
  * (DML, DDL, or a multi-statement SCRIPT). Undefined means the client did not report it.
  */
-export function assertBigQuerySelect(statementType: string | undefined): void {
+function assertBigQuerySelect(statementType: string | undefined): void {
 	if (statementType !== undefined && statementType !== "SELECT") {
 		throw new Error(
 			`Only read-only SELECT queries are allowed (BigQuery statement type ${statementType}).`,

@@ -1,5 +1,6 @@
 /**
- * The relations (tables/views) a SQL statement reads, for allowlist checks.
+ * Postgres lexing for the checks the adapter runs before SQL reaches a customer
+ * database: the read-only check, the table allowlist and the tenant-schema rewrite.
  *
  * A small tokenizer, not a parser: strings, comments and dollar quotes are
  * skipped, quoted identifiers are kept as words. A relation is the name after
@@ -17,33 +18,77 @@ export interface Relation {
 	parts: string[];
 }
 
+export class SqlLexError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "SqlLexError";
+	}
+}
+
+/**
+ * Tokens of `sql` as Postgres reads it. Whether a backslash escapes a quote in '...'
+ * depends on the server's standard_conforming_strings, so SQL that lexes differently
+ * the two ways is refused: a string could otherwise hide a table, or a second
+ * statement, from every check built on these tokens.
+ */
 export function tokenize(sql: string): Token[] {
+	const tokens = lex(sql, false);
+	const other = lex(sql, true);
+	if (other.length !== tokens.length || other.some((t, k) => t.start !== tokens[k]?.start || t.end !== tokens[k]?.end)) {
+		throw new SqlLexError("SQL with a backslash before a quote in a string is ambiguous; use E'...' or '' to escape quotes.");
+	}
+	return tokens;
+}
+
+const WORD_START = /[A-Za-z_\u0080-\uffff]/;
+const WORD_PART = /[A-Za-z0-9_$\u0080-\uffff]/;
+
+function lex(sql: string, backslashEscapes: boolean): Token[] {
 	const tokens: Token[] = [];
+	const n = sql.length;
+	const unterminated = (what: string): never => {
+		throw new SqlLexError(`SQL has an unterminated ${what}.`);
+	};
+	/** Index after the '...' string whose opening quote is at `open`. */
+	const skipString = (open: number, escapes: boolean): number => {
+		let j = open + 1;
+		while (j < n) {
+			if (escapes && sql[j] === "\\") j += 2;
+			else if (sql[j] === "'" && sql[j + 1] === "'") j += 2;
+			else if (sql[j] === "'") return j + 1;
+			else j++;
+		}
+		return unterminated("string");
+	};
+
 	let i = 0;
-	while (i < sql.length) {
+	while (i < n) {
 		const ch = sql[i] as string;
 		const next = sql[i + 1];
 		if (/\s/.test(ch)) {
 			i++;
 		} else if (ch === "-" && next === "-") {
-			while (i < sql.length && sql[i] !== "\n") i++;
+			while (i < n && sql[i] !== "\n") i++;
 		} else if (ch === "/" && next === "*") {
-			const end = sql.indexOf("*/", i + 2);
-			i = end < 0 ? sql.length : end + 2;
-		} else if (ch === "'") {
-			i++;
-			while (i < sql.length) {
-				if (sql[i] === "\\") i += 2;
-				else if (sql[i] === "'" && sql[i + 1] === "'") i += 2;
-				else if (sql[i] === "'") break;
-				else i++;
+			// Block comments nest in Postgres.
+			let depth = 1;
+			i += 2;
+			while (i < n && depth > 0) {
+				const pair = sql.slice(i, i + 2);
+				if (pair === "/*" || pair === "*/") {
+					depth += pair === "/*" ? 1 : -1;
+					i += 2;
+				} else i++;
 			}
-			i++;
+			if (depth > 0) unterminated("comment");
+		} else if (ch === "'") {
+			i = skipString(i, backslashEscapes);
 		} else if (ch === "$" && /[A-Za-z_$]/.test(next ?? "")) {
-			const tag = /^\$[A-Za-z_]*\$/.exec(sql.slice(i))?.[0];
+			const tag = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i))?.[0];
 			if (tag) {
 				const end = sql.indexOf(tag, i + tag.length);
-				i = end < 0 ? sql.length : end + tag.length;
+				if (end < 0) unterminated("dollar-quoted string");
+				i = end + tag.length;
 			} else {
 				i++;
 			}
@@ -51,21 +96,27 @@ export function tokenize(sql: string): Token[] {
 			const start = i;
 			let text = "";
 			i++;
-			while (i < sql.length) {
+			while (i < n) {
 				if (sql[i] === '"' && sql[i + 1] === '"') {
 					text += '"';
 					i += 2;
 				} else if (sql[i] === '"') break;
 				else text += sql[i++];
 			}
+			if (i >= n) unterminated("quoted identifier");
 			i++;
 			tokens.push({ kind: "word", text, quoted: true, start, end: i });
-		} else if (/[A-Za-z_]/.test(ch)) {
+		} else if (WORD_START.test(ch)) {
 			const start = i;
-			while (i < sql.length && /[A-Za-z0-9_$]/.test(sql[i] as string)) i++;
+			while (i < n && WORD_PART.test(sql[i] as string)) i++;
+			// E'...' always treats backslash as an escape.
+			if (i - start === 1 && /[eE]/.test(ch) && sql[i] === "'") {
+				i = skipString(i, true);
+				continue;
+			}
 			tokens.push({ kind: "word", text: sql.slice(start, i), quoted: false, start, end: i });
 		} else if (/[0-9]/.test(ch)) {
-			while (i < sql.length && /[0-9.eE]/.test(sql[i] as string)) i++;
+			while (i < n && /[0-9.eE]/.test(sql[i] as string)) i++;
 		} else {
 			tokens.push({ kind: "punct", text: ch, start: i, end: i + 1 });
 			i++;

@@ -50,11 +50,7 @@ const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const createPostgresClient = () => async (sql: string, params?: unknown[]) => {
   const client = await pool.connect();
   try {
-    const result = await queryReadOnly(client, sql, params);
-    return {
-      rows: result.rows,
-      fields: result.fields ?? [],
-    };
+    return await queryReadOnly(client, sql, params);
   } finally {
     client.release();
   }
