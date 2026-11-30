@@ -307,4 +307,16 @@ describe("ClickHouseAdapter field types", () => {
 		expect(result.rows).toEqual([{ id: 1 }]);
 		expect(result.fieldTypes).toEqual([{ name: "id", type: "integer" }]);
 	});
+
+	it("falls back to row keys when meta is partly malformed, so no column is dropped", async () => {
+		const clientFn = vi.fn().mockResolvedValue({
+			meta: [{ name: "id", type: "Int32" }, { name: "label" }],
+			data: [{ id: 1, label: "a" }],
+		}) as unknown as ClickHouseClientFn;
+		const result = await new ClickHouseAdapter(clientFn, { defaultFormat: "JSON" }).execute(
+			"SELECT id, label",
+		);
+		expect(result.fields).toEqual(["id", "label"]);
+		expect(result.fieldTypes).toBeUndefined();
+	});
 });

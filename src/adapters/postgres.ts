@@ -78,6 +78,10 @@ type ColumnRow = {
 	description: string | null;
 };
 
+function hasTypeOid(field: { name: string; dataTypeID?: number }): field is { name: string; dataTypeID: number } {
+	return typeof field.dataTypeID === "number";
+}
+
 /** `table` is `"*"` when every table in `schema` is allowed. */
 export interface NormalizedTable {
 	schema: string;
@@ -189,18 +193,13 @@ export class PostgresAdapter implements DatabaseAdapter {
 
 		const result = await this.clientFn(sql, paramArray);
 		const fields = result.fields.map((f) => f.name);
-		const typed = result.fields.every((f) => typeof f.dataTypeID === "number");
+		if (!result.fields.every(hasTypeOid)) {
+			return { fields, rows: result.rows };
+		}
 		return {
 			fields,
 			rows: result.rows,
-			...(typed && fields.length > 0
-				? {
-						fieldTypes: result.fields.map((f) => ({
-							name: f.name,
-							type: postgresFieldType(f.dataTypeID as number),
-						})),
-					}
-				: {}),
+			fieldTypes: result.fields.map((f) => ({ name: f.name, type: postgresFieldType(f.dataTypeID) })),
 		};
 	}
 

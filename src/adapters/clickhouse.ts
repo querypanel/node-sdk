@@ -385,6 +385,11 @@ interface ClickHouseColumnMeta {
 	type: string;
 }
 
+function isColumnMeta(value: unknown): value is ClickHouseColumnMeta {
+	const m = value as Partial<ClickHouseColumnMeta> | null;
+	return !!m && typeof m.name === "string" && typeof m.type === "string";
+}
+
 function normalizePayload<T>(payload: unknown): { rows: T[]; meta?: ClickHouseColumnMeta[] } {
 	if (Array.isArray(payload)) {
 		return { rows: payload as T[] };
@@ -392,13 +397,9 @@ function normalizePayload<T>(payload: unknown): { rows: T[]; meta?: ClickHouseCo
 	if (payload && typeof payload === "object") {
 		const { data, meta } = payload as { data?: unknown; meta?: unknown };
 		if (Array.isArray(data)) {
-			const columns = Array.isArray(meta)
-				? meta.filter(
-						(m): m is ClickHouseColumnMeta =>
-							!!m && typeof m.name === "string" && typeof m.type === "string",
-					)
-				: undefined;
-			return { rows: data as T[], ...(columns?.length ? { meta: columns } : {}) };
+			// All or nothing: a partial meta would drop columns from `fields`.
+			const valid = Array.isArray(meta) && meta.length > 0 && meta.every(isColumnMeta);
+			return { rows: data as T[], ...(valid ? { meta } : {}) };
 		}
 	}
 	return { rows: [] };

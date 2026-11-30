@@ -93,7 +93,7 @@ export {
 } from "./core/tenant-schema";
 export type { TenantSchemaConfig } from "./core/tenant-schema";
 export type { SqlFieldType, SqlFieldTypeInfo } from "./core/field-types";
-export { SQL_FIELD_TYPES, toExactNumbers } from "./core/field-types";
+export { SQL_FIELD_TYPES } from "./core/field-types";
 import type { TenantSchemaConfig } from "./core/tenant-schema";
 
 /** Schema-per-tenant option for attachPostgres / attachRedshift (instead of tenantFieldName). */
