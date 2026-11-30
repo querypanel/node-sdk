@@ -24,12 +24,12 @@ import type {
 	DatabaseDialect,
 	ListTablesOptions,
 } from "./adapters/types";
-import type { SqlFieldTypeInfo } from "./core/field-types";
 import type { IQueryPanelApi, RequestHandler } from "./core/api-types";
 import { ApiClient } from "./core/client";
 import { CallbackApiClient } from "./core/callback-client";
 import {
 	type DatabaseMetadata,
+	type ExecutedQuery,
 	type ParamRecord,
 	QueryEngine,
 } from "./core/query-engine";
@@ -107,7 +107,7 @@ export interface TenantSchemaAttachOptions {
 }
 
 // Re-export from query-engine
-export type { ParamRecord, ParamValue } from "./core/query-engine";
+export type { ExecutedQuery, ParamRecord, ParamValue } from "./core/query-engine";
 export {
 	mapGeneratedParams,
 	normalizeSqlParamsInput,
@@ -705,13 +705,7 @@ export class QueryPanelSdkAPI {
 			database?: string;
 		},
 		options: { tenantId: string },
-	): Promise<{
-		rows: unknown[];
-		fields: string[];
-		fieldTypes?: SqlFieldTypeInfo[];
-		/** The SQL that ran, after tenant isolation was applied. */
-		executedSql: string;
-	}> {
+	): Promise<ExecutedQuery> {
 		const tenantId = options.tenantId?.trim();
 		if (!tenantId) {
 			throw new Error("tenantId is required");
@@ -743,12 +737,7 @@ export class QueryPanelSdkAPI {
 				tenantId,
 			});
 		}
-		return {
-			rows: result.rows,
-			fields: result.fields,
-			fieldTypes: result.fieldTypes,
-			executedSql: result.executedSql,
-		};
+		return result;
 	}
 
 	// VizSpec generation
