@@ -117,6 +117,15 @@ describe("toExactNumbers", () => {
 		expect(inexact.fieldTypes[0]?.exactAsString).toBe(true);
 	});
 
+	it("turns numbers in an inexact column into strings too (BigQuery INT64 gives both)", () => {
+		const result = toExactNumbers(
+			[{ id: 7 }, { id: "9007199254740993" }, { id: null }],
+			[{ name: "id", type: "integer" }],
+		);
+		expect(result.rows).toEqual([{ id: "7" }, { id: "9007199254740993" }, { id: null }]);
+		expect(result.fieldTypes[0]?.exactAsString).toBe(true);
+	});
+
 	it("decides per column: one inexact column does not affect the others", () => {
 		const result = toExactNumbers(
 			[{ big: "9007199254740993", small: "3" }],

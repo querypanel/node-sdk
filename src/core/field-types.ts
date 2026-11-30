@@ -111,8 +111,8 @@ function isDriverNumber(value: unknown): value is string | bigint {
 /**
  * Turn integer and numeric columns that drivers return as strings or bigints (Postgres int8 and
  * numeric, ClickHouse 64-bit integers, BigQuery NUMERIC) into JavaScript numbers when every value
- * of the column converts exactly. Otherwise the column stays decimal strings (bigints become
- * strings) and its field is marked `exactAsString`. Other columns are returned unchanged.
+ * of the column converts exactly. Otherwise the whole column becomes decimal strings (bigints and
+ * numbers too, so it never mixes types) and its field is marked `exactAsString`. Other columns are returned unchanged.
  */
 export function toExactNumbers(
 	rows: Array<Record<string, unknown>>,
@@ -137,7 +137,8 @@ export function toExactNumbers(
 				if (isDriverNumber(value)) out[name] = exactNumber(value);
 			}
 			for (const name of toStrings) {
-				if (typeof out[name] === "bigint") out[name] = String(out[name]);
+				const value = out[name];
+				if (typeof value === "bigint" || typeof value === "number") out[name] = String(value);
 			}
 			return out;
 		}),
